@@ -1,0 +1,1615 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>机械臂编程游戏</title>
+    <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+    <script src="https://unpkg.com/blockly/blockly.min.js"></script>
+    <script src="https://unpkg.com/blockly/msg/zh-hans.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body {
+            height: 100%;
+            overflow: hidden;
+        }
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #fff;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 顶部状态栏 */
+        .top-bar {
+            background: rgba(0,0,0,0.3);
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #4a90d9;
+        }
+        .lives { font-size: 24px; }
+        .lives .heart { color: #e74c3c; margin-right: 2px; }
+        .lives .heart.lost { color: #555; }
+        .level-info { font-size: 18px; font-weight: bold; }
+        .level-select {
+            margin-left: 14px;
+            padding: 6px 10px;
+            border-radius: 4px;
+            border: 1px solid #4a90d9;
+            background: #16213e;
+            color: #fff;
+            font-size: 12px;
+        }
+        .timer {
+            font-size: 28px;
+            font-weight: bold;
+            color: #2ecc71;
+            min-width: 100px;
+            text-align: center;
+        }
+        .timer.warning { color: #f39c12; }
+        .timer.danger { color: #e74c3c; animation: pulse 0.5s infinite; }
+        @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.5;} }
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .status-dot {
+            width: 12px; height: 12px;
+            border-radius: 50%;
+            background: #e74c3c;
+        }
+        .status-dot.connected { background: #2ecc71; }
+
+        /* 主工作区 */
+        .main-area {
+            flex: 1;
+            display: flex;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        /* 左侧参数面板 */
+        .params-panel {
+            width: 280px;
+            background: rgba(255,255,255,0.05);
+            padding: 15px;
+            overflow-y: auto;
+            border-right: 1px solid #4a90d9;
+        }
+        .params-panel h3 {
+            color: #4a90d9;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #4a90d9;
+            padding-bottom: 5px;
+        }
+        .task-desc {
+            background: rgba(74,144,217,0.2);
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .param-table {
+            width: 100%;
+            font-size: 13px;
+        }
+        .param-table td {
+            padding: 6px 4px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .param-table td:first-child { color: #aaa; }
+        .param-table td:last-child { color: #2ecc71; font-family: monospace; }
+        .sensor-status {
+            margin-top: 15px;
+            padding: 10px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 5px;
+        }
+        .sensor-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+            font-size: 13px;
+        }
+        .sensor-value { color: #f39c12; font-weight: bold; }
+        .pass-count {
+            font-size: 24px;
+            text-align: center;
+            margin-top: 10px;
+            color: #2ecc71;
+        }
+
+        /* 中央Blockly区 */
+        .blockly-area {
+            flex: 1;
+            position: relative;
+        }
+        #blocklyDiv {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+        }
+
+        /* 右侧日志面板 */
+        .log-panel {
+            width: 260px;
+            background: rgba(0,0,0,0.4);
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            border-left: 1px solid #4a90d9;
+        }
+        .log-panel h4 { color: #4a90d9; margin-bottom: 8px; }
+        .log-area {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+            background: rgba(0,0,0,0.3);
+            padding: 8px;
+            border-radius: 4px;
+        }
+        .log-entry { margin: 2px 0; color: #aaa; }
+        .log-entry.info { color: #3498db; }
+        .log-entry.success { color: #2ecc71; }
+        .log-entry.error { color: #e74c3c; }
+        .log-entry.warn { color: #f39c12; }
+
+        /* 底部控制栏 */
+        .bottom-bar {
+            background: rgba(0,0,0,0.4);
+            padding: 12px 20px;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            border-top: 2px solid #4a90d9;
+        }
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-primary { background: #2ecc71; color: #fff; }
+        .btn-primary:hover:not(:disabled) { background: #27ae60; }
+        .btn-danger { background: #e74c3c; color: #fff; }
+        .btn-danger:hover:not(:disabled) { background: #c0392b; }
+        .btn-warning { background: #f39c12; color: #fff; }
+        .btn-warning:hover:not(:disabled) { background: #d68910; }
+        .btn-secondary { background: #7f8c8d; color: #fff; }
+        .btn-secondary:hover:not(:disabled) { background: #6c7a7b; }
+
+        /* 弹窗 */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal {
+            background: #1a1a2e;
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            border: 2px solid #4a90d9;
+            max-width: 400px;
+        }
+        .modal h2 { font-size: 32px; margin-bottom: 20px; }
+        .modal p { font-size: 18px; margin-bottom: 25px; color: #aaa; }
+        .modal.success h2 { color: #2ecc71; }
+        .modal.fail h2 { color: #e74c3c; }
+        .modal.gameover h2 { color: #9b59b6; }
+
+        /* 设置面板 */
+        .settings-toggle {
+            position: fixed;
+            top: 70px;
+            right: 10px;
+            z-index: 100;
+            background: #4a90d9;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 5px;
+            color: #fff;
+            cursor: pointer;
+        }
+        .settings-panel {
+            display: none;
+            position: fixed;
+            top: 110px;
+            right: 10px;
+            width: 300px;
+            background: #1a1a2e;
+            border: 1px solid #4a90d9;
+            border-radius: 8px;
+            padding: 15px;
+            z-index: 100;
+        }
+        .settings-panel.show { display: block; }
+        .settings-panel h4 { color: #4a90d9; margin-bottom: 10px; }
+        .setting-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 8px 0;
+        }
+        .setting-row label { font-size: 13px; }
+        .setting-row input {
+            width: 80px;
+            padding: 4px;
+            border-radius: 3px;
+            border: 1px solid #4a90d9;
+            background: #16213e;
+            color: #fff;
+        }
+        .settings-panel textarea {
+            width: 100%;
+            min-height: 84px;
+            padding: 6px;
+            border-radius: 3px;
+            border: 1px solid #4a90d9;
+            background: #16213e;
+            color: #fff;
+            font-family: Consolas, monospace;
+            font-size: 12px;
+            resize: vertical;
+        }
+    </style>
+</head>
+<body>
+    <!-- 顶部状态栏 -->
+    <div class="top-bar">
+        <div class="lives" id="lives">
+            <span class="heart">❤</span>
+            <span class="heart">❤</span>
+            <span class="heart">❤</span>
+        </div>
+        <div class="level-info">
+            <span id="level-text">第 1 关 / 共 5 关</span>
+            <span style="margin-left:20px;color:#aaa;">目标: <span id="target-pass" style="color:#2ecc71;">1</span> 次通过</span>
+            <button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;margin-left:14px;" id="difficulty-btn">难度: 简单(角度)</button>
+            <select id="level-select" class="level-select"></select>
+        </div>
+        <div class="timer" id="timer">03:00</div>
+        <div class="connection-status">
+            <div class="status-dot" id="conn-dot"></div>
+            <span id="conn-text">未连接</span>
+            <button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" id="connect-btn">连接</button>
+        </div>
+    </div>
+
+    <!-- 主工作区 -->
+    <div class="main-area">
+        <!-- 左侧参数面板 -->
+        <div class="params-panel">
+            <h3>📋 任务说明</h3>
+            <div class="task-desc" id="task-desc">
+                将任意一个物体从格子中取出，放入传送带投入格。
+            </div>
+
+            <h3>📐 关卡参数</h3>
+            <table class="param-table">
+                <tr><td>初始位置角度</td><td id="p-home">[90, 150, 160], W=45</td></tr>
+                <tr><td>角度限制</td><td>J2: 150~180, J3: 90~180</td></tr>
+            </table>
+            <table class="param-table" style="margin-top:10px;">
+                <tr><td id="lbl-bin1">格子1 角度</td><td id="p-bin1">[45, 90, 60]</td></tr>
+                <tr><td id="lbl-bin2">格子2 角度</td><td id="p-bin2">[90, 90, 60]</td></tr>
+                <tr><td id="lbl-bin3">格子3 角度</td><td id="p-bin3">[135, 90, 60]</td></tr>
+                <tr><td id="lbl-in">投入格 角度</td><td id="p-in">[90, 45, 90]</td></tr>
+                <tr><td id="lbl-out">末端点 角度</td><td id="p-out">[90, 135, 30]</td></tr>
+            </table>
+
+            <div class="sensor-status">
+                <h4 style="color:#4a90d9;margin-bottom:8px;">📡 传感器状态（红外测距/超声波）</h4>
+                <div class="sensor-row"><span>格子1 (IR)</span><span class="sensor-value" id="s-bin1">?</span></div>
+                <div class="sensor-row"><span>格子2 (IR)</span><span class="sensor-value" id="s-bin2">?</span></div>
+                <div class="sensor-row"><span>格子3 (IR)</span><span class="sensor-value" id="s-bin3">?</span></div>
+                <div class="pass-count">目的地通过次数: <span id="pass-count">0</span></div>
+            </div>
+        </div>
+
+        <!-- 中央Blockly区 -->
+        <div class="blockly-area">
+            <div id="blocklyDiv"></div>
+        </div>
+
+        <!-- 右侧日志 -->
+        <div class="log-panel">
+            <h4>📜 执行日志</h4>
+            <div class="log-area" id="log-area"></div>
+        </div>
+    </div>
+
+    <!-- 底部控制栏 -->
+    <div class="bottom-bar">
+        <button class="btn btn-primary" id="run-btn">▶ 运行程序</button>
+        <button class="btn btn-danger" id="stop-btn" disabled>⏹ 停止</button>
+        <button class="btn btn-secondary" id="home-btn">🏠 回初始位</button>
+        <button class="btn btn-warning" id="reset-btn">🔄 重置关卡</button>
+        <button class="btn btn-secondary" id="clear-btn">🗑 清空积木</button>
+    </div>
+
+    <!-- 设置按钮 -->
+    <button class="settings-toggle" id="settings-toggle">⚙ 参数设置</button>
+    <div class="settings-panel" id="settings-panel">
+        <h4>⚙ 可调参数</h4>
+        <div class="setting-row">
+            <label>编程时间 (秒)</label>
+            <input type="number" id="cfg-time" value="180" min="30" max="600">
+        </div>
+        <div class="setting-row">
+            <label>判定窗口 (秒)</label>
+            <input type="number" id="cfg-judge" value="5" min="1" max="30">
+        </div>
+        <div class="setting-row">
+            <label>慢速运动 (ms)</label>
+            <input type="number" id="cfg-slow" value="1500" min="500" max="5000">
+        </div>
+        <div class="setting-row">
+            <label>中速运动 (ms)</label>
+            <input type="number" id="cfg-medium" value="800" min="300" max="3000">
+        </div>
+        <div class="setting-row">
+            <label>快速运动 (ms)</label>
+            <input type="number" id="cfg-fast" value="400" min="100" max="1500">
+        </div>
+        <div class="setting-row">
+            <label>关节停顿 (ms)</label>
+            <input type="number" id="cfg-joint-settle" value="350" min="0" max="3000">
+        </div>
+        <div class="setting-row">
+            <label>夹爪动作 (ms)</label>
+            <input type="number" id="cfg-gripper-action" value="1200" min="100" max="5000">
+        </div>
+        <div class="setting-row">
+            <label>夹爪保持 (ms)</label>
+            <input type="number" id="cfg-gripper-hold" value="1200" min="0" max="5000">
+        </div>
+        <div class="setting-row">
+            <label>指令间隔 (ms)</label>
+            <input type="number" id="cfg-instr-gap" value="600" min="0" max="3000">
+        </div>
+        <div class="setting-row">
+            <label>初始夹爪 (0开1合)</label>
+            <input type="number" id="cfg-home-gripper" value="0" min="0" max="1">
+        </div>
+        <div class="setting-row" style="display:block;">
+            <label style="display:block;margin-bottom:4px;">格子1角度(J1,J2,J3)</label>
+            <input type="text" id="cfg-bin1" style="width:100%;" value="45,90,60">
+        </div>
+        <div class="setting-row" style="display:block;">
+            <label style="display:block;margin-bottom:4px;">格子2角度(J1,J2,J3)</label>
+            <input type="text" id="cfg-bin2" style="width:100%;" value="90,90,60">
+        </div>
+        <div class="setting-row" style="display:block;">
+            <label style="display:block;margin-bottom:4px;">格子3角度(J1,J2,J3)</label>
+            <input type="text" id="cfg-bin3" style="width:100%;" value="135,90,60">
+        </div>
+        <div class="setting-row" style="display:block;">
+            <label style="display:block;margin-bottom:4px;">投入格角度(J1,J2,J3)</label>
+            <input type="text" id="cfg-inslot" style="width:100%;" value="90,45,90">
+        </div>
+        <div class="setting-row" style="display:block;">
+            <label style="display:block;margin-bottom:4px;">末端点角度(J1,J2,J3)</label>
+            <input type="text" id="cfg-outslot" style="width:100%;" value="90,135,30">
+        </div>
+        <button class="btn btn-primary" style="width:100%;margin-top:10px;" id="apply-cfg">应用设置</button>
+    </div>
+
+    <!-- 成功弹窗 -->
+    <div class="modal-overlay" id="modal-success">
+        <div class="modal success">
+            <h2>🎉 过关成功！</h2>
+            <p id="success-msg">进入下一关...</p>
+            <button class="btn btn-primary" id="next-level-btn">继续</button>
+        </div>
+    </div>
+
+    <!-- 失败弹窗 -->
+    <div class="modal-overlay" id="modal-fail">
+        <div class="modal fail">
+            <h2>😢 挑战失败</h2>
+            <p id="fail-msg">剩余机会: 2</p>
+            <button class="btn btn-warning" id="retry-btn">重试</button>
+        </div>
+    </div>
+
+    <!-- Game Over弹窗 -->
+    <div class="modal-overlay" id="modal-gameover">
+        <div class="modal gameover">
+            <h2>💀 游戏结束</h2>
+            <p>机会已用完</p>
+            <button class="btn btn-primary" id="restart-btn">重新开始</button>
+        </div>
+    </div>
+
+    <!-- 通关弹窗 -->
+    <div class="modal-overlay" id="modal-win">
+        <div class="modal success">
+            <h2>🏆 恭喜通关！</h2>
+            <p>你成功完成了全部5个关卡！</p>
+            <button class="btn btn-primary" id="playagain-btn">再玩一次</button>
+        </div>
+    </div>
+
+    <!-- Blockly 工具箱 XML -->
+    <xml id="toolbox-easy" style="display:none">
+        <category name="🔧 动作" colour="#5b80a5">
+            <block type="set_angles"></block>
+            <block type="set_gripper"></block>
+        </category>
+        <category name="⚡ 控制" colour="#5ba55b">
+            <block type="set_motion_order"></block>
+            <block type="set_speed"></block>
+            <block type="wait_seconds"></block>
+            <block type="repeat_times"></block>
+        </category>
+    </xml>
+
+    <xml id="toolbox-hard" style="display:none">
+        <category name="🔧 动作" colour="#5b80a5">
+            <block type="set_angles"></block>
+            <block type="set_gripper"></block>
+        </category>
+        <category name="⚡ 控制" colour="#5ba55b">
+            <block type="set_motion_order"></block>
+            <block type="set_speed"></block>
+            <block type="wait_seconds"></block>
+            <block type="repeat_times"></block>
+        </category>
+    </xml>
+
+    <script>
+    // ==================== 配置 ====================
+    const CONFIG = {
+        programmingTime: 180,    // 编程时间（秒）
+        judgeWindow: 5,          // 判定窗口（秒）
+        showDebugLogs: false,    // 是否显示开发调试日志（玩家模式默认关闭）
+        speedSlow: 1500,
+        speedMedium: 800,
+        speedFast: 400,
+        autoExecuteOnSet: true, // 设置角度/夹爪后自动执行（move_once可选）
+        jointSettleMs: 80,       // 单关节完成后稳定停顿
+        gripperActionMs: 1200,   // 夹爪动作时长
+        gripperHoldMs: 300,      // 夹爪动作后保持
+        instructionGapMs: 150,   // 两条运动指令间隔
+        homeWaist: 90,
+        homeShoulder: 150,
+        homeElbow: 160,
+        homeGripper: 0,
+        fixedWrist: 45
+    };
+
+    const ANGLE_LIMITS = {
+        J1: { min: 0, max: 180 },
+        J2: { min: 150, max: 180 },
+        J3: { min: 90, max: 180 }
+    };
+
+    // ==================== 关卡数据（可调） ====================
+    const LEVEL_SCENARIOS = [
+        {
+            id: 1,
+            name: "初识搬运",
+            descEasy: "将任意一个物体（1、2或3号）从格子中取出，放入传送带投入格（角度编程）。",
+            descHard: "将任意一个物体（1、2或3号）从格子中取出，放入传送带投入格（给定J1/R/Y参数，需自行计算J2/J3并用角度积木编程）。",
+            judgeWindow: 4,
+            requiredPass: 1,
+            mustReturnBin: null
+        },
+        {
+            id: 2,
+            name: "顺序搬运",
+            descEasy: "先拿取1号物体放入投入格，再拿取2号物体放入投入格（角度编程）。",
+            descHard: "先拿取1号物体放入投入格，再拿取2号物体放入投入格（给定J1/R/Y参数，需自行计算角度）。",
+            judgeWindow: 6,
+            requiredPass: 2,
+            mustReturnBin: null
+        },
+        {
+            id: 3,
+            name: "循环利用",
+            descEasy: "拿取1号物体放入投入格，待其到达末端后取回再投入；再对2号物体重复此操作。",
+            descHard: "拿取1号物体放入投入格，待其到达末端后取回再投入；再对2号物体重复此操作（J1/R/Y参数模式，需自行计算角度）。",
+            judgeWindow: 10,
+            requiredPass: 4,
+            mustReturnBin: null
+        },
+        {
+            id: 4,
+            name: "乱序搬运",
+            descEasy: "按顺序拿取2号、3号、1号物体分别放入投入格（角度编程）。",
+            descHard: "按顺序拿取2号、3号、1号物体分别放入投入格（给定J1/R/Y参数，需自行计算角度）。",
+            judgeWindow: 8,
+            requiredPass: 3,
+            mustReturnBin: null
+        },
+        {
+            id: 5,
+            name: "归位",
+            descEasy: "拿取2号物体放入投入格，待其到达末端后取回，再放回2号格子（角度编程）。",
+            descHard: "拿取2号物体放入投入格，待其到达末端后取回，再放回2号格子（给定J1/R/Y参数，需自行计算角度）。",
+            judgeWindow: 12,
+            requiredPass: 1,
+            mustReturnBin: 2
+        }
+    ];
+
+    const LEVEL_PARAMS = {
+        easy: {
+            bin1: [45, 90, 60],
+            bin2: [90, 90, 60],
+            bin3: [135, 90, 60],
+            inSlot: [90, 45, 90],
+            outSlot: [90, 135, 30]
+        },
+        hard: {
+            // [J1(deg), R(cm), Y(cm)]
+            bin1: [45, 10.0, 8.0],
+            bin2: [90, 13.5, 8.0],
+            bin3: [135, 17.0, 8.0],
+            inSlot: [90, 15.0, 5.5],
+            outSlot: [90, 20.0, 3.0]
+        }
+    };
+
+    let currentDifficulty = 'easy';
+    let activeLevels = [];
+
+    function cloneValue(v) {
+        return JSON.parse(JSON.stringify(v));
+    }
+
+    function buildLevelsForDifficulty(mode) {
+        const params = LEVEL_PARAMS[mode];
+        return LEVEL_SCENARIOS.map((s) => ({
+            id: s.id,
+            name: s.name,
+            desc: mode === 'easy' ? s.descEasy : s.descHard,
+            judgeWindow: s.judgeWindow,
+            requiredPass: s.requiredPass,
+            mustReturnBin: s.mustReturnBin,
+            bin1: cloneValue(params.bin1),
+            bin2: cloneValue(params.bin2),
+            bin3: cloneValue(params.bin3),
+            inSlot: cloneValue(params.inSlot),
+            outSlot: cloneValue(params.outSlot)
+        }));
+    }
+
+    function parseTripleInput(text, fallback) {
+        const parts = String(text || '')
+            .split(',')
+            .map(s => Number(s.trim()))
+            .filter(n => Number.isFinite(n));
+        if (parts.length !== 3) return cloneValue(fallback);
+        return parts;
+    }
+
+    function refreshPointInputs() {
+        const p = LEVEL_PARAMS.easy;
+        document.getElementById('cfg-bin1').value = p.bin1.join(',');
+        document.getElementById('cfg-bin2').value = p.bin2.join(',');
+        document.getElementById('cfg-bin3').value = p.bin3.join(',');
+        document.getElementById('cfg-inslot').value = p.inSlot.join(',');
+        document.getElementById('cfg-outslot').value = p.outSlot.join(',');
+    }
+
+    // ==================== 游戏状态 ====================
+    let gameState = {
+        lives: 3,
+        currentLevel: 0,
+        timerSeconds: CONFIG.programmingTime,
+        timerInterval: null,
+        isRunning: false,
+        passCount: 0,
+        countingEnabled: false,
+        binStatus: { 1: null, 2: null, 3: null },
+        judgeTimeout: null
+    };
+    let serialConnected = false;
+    let poseDoneWaiters = [];
+
+    // ==================== Socket.IO ====================
+    const socket = io.connect('http://' + window.location.hostname + ':5000', {
+        reconnection: true,
+        reconnectionDelay: 500,
+        reconnectionAttempts: Infinity,
+        transports: ['websocket']
+    });
+
+    socket.on('connect', () => {
+        log('Socket.IO 已连接', 'success');
+    });
+
+    socket.on('connection_status', (data) => {
+        const dot = document.getElementById('conn-dot');
+        const text = document.getElementById('conn-text');
+        if (data.status === 'connected') {
+            serialConnected = true;
+            dot.classList.add('connected');
+            text.textContent = '已连接';
+            if (data.port) {
+                log('Arduino 已连接: ' + data.port, 'success');
+            } else {
+                log('Arduino 已连接', 'success');
+            }
+        } else {
+            serialConnected = false;
+            dot.classList.remove('connected');
+            text.textContent = data.status === 'error' ? '连接失败' : '未连接';
+            const errMsg = data && (data.error || data.message);
+            if (errMsg) {
+                log('连接失败: ' + errMsg, 'error');
+            }
+        }
+    });
+
+    socket.on('device_error', (data) => {
+        if (data && data.message) {
+            log('设备错误: ' + data.message, 'error');
+        }
+    });
+
+    socket.on('wrist_config', (data) => {
+        if (data && typeof data.wrist === 'number') {
+            CONFIG.fixedWrist = data.wrist;
+            const homeEl = document.getElementById('p-home');
+            if (homeEl) {
+                homeEl.textContent = `[${CONFIG.homeWaist}, ${CONFIG.homeShoulder}, ${CONFIG.homeElbow}], W=${CONFIG.fixedWrist}`;
+            }
+        }
+    });
+
+    socket.on('pass_event', (data) => {
+        if (!gameState.countingEnabled) {
+            return;
+        }
+        const delta = (data && Number.isFinite(Number(data.delta))) ? Number(data.delta) : 1;
+        gameState.passCount += delta;
+        document.getElementById('pass-count').textContent = gameState.passCount;
+        log('传感器触发: 目的地通过 +' + delta, 'info');
+    });
+
+    socket.on('bin_status', (data) => {
+        gameState.binStatus[data.id] = data.state;
+        const el = document.getElementById('s-bin' + data.id);
+        if (el) el.textContent = data.state === 1 ? '有物体' : '空';
+    });
+
+    socket.on('pose_done', () => {
+        log(`[POSE-DONE-EVENT] queue length=${poseDoneWaiters.length}`);
+        if (poseDoneWaiters.length > 0) {
+            const resolve = poseDoneWaiters.shift();
+            log(`[POSE-DONE-RESOLVE] calling callback, remaining=${poseDoneWaiters.length}`);
+            resolve();
+        } else {
+            log(`[POSE-DONE-ERROR] No waiter in queue!`, 'error');
+        }
+    });
+
+    socket.on('serial_response', (data) => {
+        if (data && data.data) {
+            // 玩家模式下隐藏串口原始回显，仅保留设备错误。
+            if (CONFIG.showDebugLogs || String(data.data).startsWith('ERR')) {
+                log('[Arduino] ' + data.data);
+            }
+        }
+    });
+
+    document.getElementById('connect-btn').onclick = () => {
+        socket.emit('connect_serial', {});
+        log('正在连接Arduino...', 'warn');
+    };
+
+    // ==================== 日志 ====================
+    function isDebugLogMessage(msg) {
+        const text = String(msg || '');
+        return (
+            text.startsWith('[Arduino]') ||
+            text.startsWith('[COMPILE]') ||
+            text.startsWith('[SEQ') ||
+            text.startsWith('[EXEC-INSTR]') ||
+            text.startsWith('[MOVE]') ||
+            text.startsWith('[POSE') ||
+            text.startsWith('[PROG]')
+        );
+    }
+
+    function log(msg, type = '') {
+        if (!CONFIG.showDebugLogs && isDebugLogMessage(msg)) {
+            return;
+        }
+        const area = document.getElementById('log-area');
+        const entry = document.createElement('div');
+        entry.className = 'log-entry ' + type;
+        entry.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+        area.appendChild(entry);
+        area.scrollTop = area.scrollHeight;
+    }
+
+    // ==================== Blockly 自定义积木 ====================
+    // 马达旋转
+    Blockly.Blocks['set_angles'] = {
+        init: function() {
+            this.appendDummyInput()
+                .appendField("🔧 马达旋转")
+                .appendField("J1")
+                .appendField(new Blockly.FieldNumber(CONFIG.homeWaist, 0, 180), "A1")
+                .appendField("J2")
+                .appendField(new Blockly.FieldNumber(CONFIG.homeShoulder, ANGLE_LIMITS.J2.min, ANGLE_LIMITS.J2.max), "A2")
+                .appendField("J3")
+                .appendField(new Blockly.FieldNumber(CONFIG.homeElbow, ANGLE_LIMITS.J3.min, ANGLE_LIMITS.J3.max), "A3");
+            this.setPreviousStatement(true, null);
+            this.setNextStatement(true, null);
+            this.setColour(210);
+            this.setTooltip("设置三个关节的目标角度");
+        }
+    };
+
+    // 夹爪开关
+    Blockly.Blocks['set_gripper'] = {
+        init: function() {
+            this.appendDummyInput()
+                .appendField("🤏 夹爪")
+                .appendField(new Blockly.FieldDropdown([["打开","0"],["闭合","1"]]), "STATE");
+            this.setPreviousStatement(true, null);
+            this.setNextStatement(true, null);
+            this.setColour(210);
+            this.setTooltip("设置夹爪状态");
+        }
+    };
+
+    // 单次运动
+    Blockly.Blocks['move_once'] = {
+        init: function() {
+            this.appendDummyInput()
+                .appendField("▶ 执行运动");
+            this.setPreviousStatement(true, null);
+            this.setNextStatement(true, null);
+            this.setColour(160);
+            this.setTooltip("执行一次运动到目标位置");
+        }
+    };
+
+    // 速度设定
+    Blockly.Blocks['set_speed'] = {
+        init: function() {
+            this.appendDummyInput()
+                .appendField("⚡ 速度")
+                .appendField(new Blockly.FieldDropdown([["慢","slow"],["中","medium"],["快","fast"]]), "SPEED");
+            this.setPreviousStatement(true, null);
+            this.setNextStatement(true, null);
+            this.setColour(120);
+            this.setTooltip("设置运动速度");
+        }
+    };
+
+    // 关节旋转顺序
+    Blockly.Blocks['set_motion_order'] = {
+        init: function() {
+            this.appendDummyInput()
+                .appendField("🧭 关节顺序")
+                .appendField(new Blockly.FieldDropdown([
+                    ["腰→肩→肘", "WSE"],
+                    ["腰→肘→肩", "WES"],
+                    ["肩→腰→肘", "SWE"],
+                    ["肩→肘→腰", "SEW"],
+                    ["肘→腰→肩", "EWS"],
+                    ["肘→肩→腰", "ESW"]
+                ]), "ORDER");
+            this.setPreviousStatement(true, null);
+            this.setNextStatement(true, null);
+            this.setColour(120);
+            this.setTooltip("设置三关节执行顺序");
+        }
+    };
+
+    // 等待
+    Blockly.Blocks['wait_seconds'] = {
+        init: function() {
+            this.appendDummyInput()
+                .appendField("⏱ 等待")
+                .appendField(new Blockly.FieldNumber(1, 0, 60, 0.1), "SECONDS")
+                .appendField("秒");
+            this.setPreviousStatement(true, null);
+            this.setNextStatement(true, null);
+            this.setColour(120);
+            this.setTooltip("暂停指定秒数");
+        }
+    };
+
+    // 多次运行
+    Blockly.Blocks['repeat_times'] = {
+        init: function() {
+            this.appendDummyInput()
+                .appendField("🔁 重复")
+                .appendField(new Blockly.FieldNumber(2, 1, 10, 1), "TIMES")
+                .appendField("次");
+            this.appendStatementInput("DO")
+                .appendField("执行");
+            this.setPreviousStatement(true, null);
+            this.setNextStatement(true, null);
+            this.setColour(120);
+            this.setTooltip("重复执行内部积木");
+        }
+    };
+
+    // 初始化 Blockly
+    const workspace = Blockly.inject('blocklyDiv', {
+        toolbox: document.getElementById('toolbox-easy'),
+        grid: { spacing: 20, length: 3, colour: '#444', snap: true },
+        zoom: { controls: true, wheel: true, startScale: 1.0 },
+        trashcan: true
+    });
+
+    function updateToolboxByDifficulty() {
+        const toolbox = currentDifficulty === 'easy'
+            ? document.getElementById('toolbox-easy')
+            : document.getElementById('toolbox-hard');
+        workspace.updateToolbox(toolbox);
+    }
+
+    function compileBlockly() {
+        const topBlocks = workspace.getTopBlocks(true);
+        const instructions = [];
+
+        // 只处理单个块，不处理next block  
+        function parseBlockSingle(block) {
+            if (!block) return;
+            const type = block.type;
+
+            switch(type) {
+                case 'set_angles':
+                    instructions.push({
+                        type: 'set_angles',
+                        angles: [
+                            block.getFieldValue('A1'),
+                            block.getFieldValue('A2'),
+                            block.getFieldValue('A3')
+                        ]
+                    });
+                    break;
+                case 'set_gripper':
+                    instructions.push({
+                        type: 'set_gripper',
+                        state: parseInt(block.getFieldValue('STATE'))
+                    });
+                    break;
+                case 'move_once':
+                    instructions.push({ type: 'move_once' });
+                    break;
+                case 'set_speed':
+                    instructions.push({
+                        type: 'set_speed',
+                        speed: block.getFieldValue('SPEED')
+                    });
+                    break;
+                case 'set_motion_order':
+                    instructions.push({
+                        type: 'set_motion_order',
+                        order: block.getFieldValue('ORDER')
+                    });
+                    break;
+                case 'wait_seconds':
+                    instructions.push({
+                        type: 'wait',
+                        seconds: parseFloat(block.getFieldValue('SECONDS'))
+                    });
+                    break;
+                case 'repeat_times': {
+                    const times = parseInt(block.getFieldValue('TIMES'));
+                    // 先编译body内的所有块
+                    let innerBlock = block.getInputTargetBlock('DO');
+                    const bodyInstructions = [];
+                    while (innerBlock) {
+                        const prevLen = instructions.length;
+                        parseBlockSingle(innerBlock);
+                        // 把新加的指令移到body数组
+                        while (instructions.length > prevLen) {
+                            bodyInstructions.push(instructions.pop());
+                        }
+                        innerBlock = innerBlock.getNextBlock();
+                    }
+                    instructions.push({
+                        type: 'loop',
+                        times: times,
+                        body: bodyInstructions
+                    });
+                    break;
+                }
+            }
+        }
+
+        // 递归处理链式结构
+        function parseBlock(block) {
+            parseBlockSingle(block);
+            const nextBlock = block.getNextBlock();
+            if (nextBlock) parseBlock(nextBlock);
+        }
+
+        topBlocks.forEach(b => parseBlock(b));
+        log(`[COMPILE] 编译完成: ${instructions.length}条指令`);
+        instructions.forEach((instr, idx) => {
+            log(`  [${idx}] ${instr.type}${instr.type === 'loop' ? ` x${instr.times}` : ''}`);
+        });
+        return instructions;
+    }
+
+    // ==================== 执行器 ====================
+    let execState = {
+        currentAngles: [90, 90, 90],
+        currentGripper: 0,
+        targetAngles: [90, 90, 90],
+        targetGripper: 0,
+        speed: 'medium',
+        motionOrder: 'WSE',
+        stopRequested: false
+    };
+
+    function getJointOrder(orderCode) {
+        const orderMap = {
+            WSE: [0, 1, 2],
+            WES: [0, 2, 1],
+            SWE: [1, 0, 2],
+            SEW: [1, 2, 0],
+            EWS: [2, 0, 1],
+            ESW: [2, 1, 0]
+        };
+        return orderMap[orderCode] || orderMap.WSE;
+    }
+
+    function getJointName(idx) {
+        if (idx === 0) return 'waist';
+        if (idx === 1) return 'shoulder';
+        return 'elbow';
+    }
+
+    function clampDeg(v) {
+        const n = Math.round(Number(v));
+        return Math.max(0, Math.min(180, n));
+    }
+
+    function validateAngles(angles) {
+        const [a1, a2, a3] = angles.map(a => Number(a));
+        if (!Number.isFinite(a1) || !Number.isFinite(a2) || !Number.isFinite(a3)) {
+            throw new Error('角度参数无效，请检查积木输入');
+        }
+        if (a2 < ANGLE_LIMITS.J2.min || a2 > ANGLE_LIMITS.J2.max) {
+            throw new Error(`大臂(J2)角度越界: ${a2}，允许范围 ${ANGLE_LIMITS.J2.min}~${ANGLE_LIMITS.J2.max}`);
+        }
+        if (a3 < ANGLE_LIMITS.J3.min || a3 > ANGLE_LIMITS.J3.max) {
+            throw new Error(`小臂(J3)角度越界: ${a3}，允许范围 ${ANGLE_LIMITS.J3.min}~${ANGLE_LIMITS.J3.max}`);
+        }
+    }
+
+    function validateInstructionAngles(instructions) {
+        for (const instr of instructions) {
+            if (instr.type === 'set_angles') {
+                validateAngles(instr.angles);
+            } else if (instr.type === 'loop' && Array.isArray(instr.body)) {
+                validateInstructionAngles(instr.body);
+            }
+        }
+    }
+
+    async function sendPoseAndWait(angles, gripper, speedMs, wrist) {
+        log(`[POSE-WAIT] angles=[${angles}], gripper=${gripper}, speed=${speedMs}ms`);
+        await new Promise((resolve) => {
+            const timeoutMs = Math.max(2000, speedMs + 2500);
+            let done = false;
+
+            const finish = () => {
+                if (done) return;
+                done = true;
+                clearTimeout(timer);
+                const idx = poseDoneWaiters.indexOf(onPoseDone);
+                if (idx >= 0) poseDoneWaiters.splice(idx, 1);
+                log(`[POSE-WAIT] done`);
+                resolve();
+            };
+
+            const onPoseDone = () => {
+                log(`[POSE-DONE-CALLBACK]`);
+                finish();
+            };
+            poseDoneWaiters.push(onPoseDone);
+
+            const timer = setTimeout(() => {
+                log('[POSE-WAIT] timeout, continuing anyway', 'warn');
+                finish();
+            }, timeoutMs);
+
+            socket.emit('send_pose', {
+                angles,
+                gripper,
+                speed_ms: speedMs,
+                wrist
+            });
+        });
+    }
+
+    function getSpeedMs(speed) {
+        switch(speed) {
+            case 'slow': return CONFIG.speedSlow;
+            case 'fast': return CONFIG.speedFast;
+            default: return CONFIG.speedMedium;
+        }
+    }
+
+    function hasPendingMotion() {
+        const current = execState.currentAngles;
+        const target = execState.targetAngles;
+        return (
+            current[0] !== target[0] ||
+            current[1] !== target[1] ||
+            current[2] !== target[2] ||
+            execState.currentGripper !== execState.targetGripper
+        );
+    }
+
+    async function executeMoveOnce() {
+        if (!serialConnected) {
+            throw new Error('未连接Arduino，请先点击右上角连接按钮');
+        }
+        const speedMs = getSpeedMs(execState.speed);
+        const stepMs = Math.max(240, Math.floor(speedMs * 0.8));
+        const jointChanged = [0, 1, 2].map(i => execState.currentAngles[i] !== execState.targetAngles[i]);
+        const gripperChanged = execState.currentGripper !== execState.targetGripper;
+
+        if (!jointChanged[0] && !jointChanged[1] && !jointChanged[2] && !gripperChanged) {
+            log('[MOVE] skip: no pending motion');
+            return;
+        }
+
+        log(`[MOVE] start: target=[${execState.targetAngles.join(', ')}]`, 'info');
+
+        const order = getJointOrder(execState.motionOrder);
+        const changedCount = jointChanged.filter(Boolean).length;
+        let jointStep = 0;
+
+        for (const idx of order) {
+            if (!jointChanged[idx]) continue;
+            jointStep += 1;
+            const name = getJointName(idx);
+            const pose = [
+                execState.currentAngles[0],
+                execState.currentAngles[1],
+                execState.currentAngles[2]
+            ];
+            pose[idx] = execState.targetAngles[idx];
+
+            log(`[MOVE] step ${jointStep}/${changedCount + 1}: ${name}→${execState.targetAngles[idx]}`);
+            await sendPoseAndWait(
+                pose,
+                execState.currentGripper,
+                stepMs,
+                CONFIG.fixedWrist
+            );
+            execState.currentAngles[idx] = execState.targetAngles[idx];
+            await sleep(CONFIG.jointSettleMs);
+        }
+
+        // 4) 最后执行夹爪状态（如有变化）
+        if (gripperChanged) {
+            log(`[MOVE] step ${changedCount + 1}/${changedCount + 1}: gripper ${execState.currentGripper}→${execState.targetGripper}`);
+            await sendPoseAndWait(
+                [execState.currentAngles[0], execState.currentAngles[1], execState.currentAngles[2]],
+                execState.targetGripper,
+                Math.max(200, CONFIG.gripperActionMs),
+                CONFIG.fixedWrist
+            );
+            execState.currentGripper = execState.targetGripper;
+            await sleep(CONFIG.gripperHoldMs);
+        }
+
+        await sleep(CONFIG.instructionGapMs);
+        log(`[MOVE] done`);
+    }
+
+    async function executeInstruction(instr) {
+        log(`[EXEC-INSTR] type=${instr.type}`);
+        if (execState.stopRequested) throw new Error('STOPPED');
+
+        switch(instr.type) {
+            case 'set_angles':
+                execState.targetAngles = instr.angles.map(a => parseInt(a));
+                validateAngles(execState.targetAngles);
+                log(`设置角度: [${execState.targetAngles.join(', ')}]`);
+                break;
+            case 'set_gripper':
+                execState.targetGripper = instr.state;
+                log(`设置夹爪: ${instr.state === 0 ? '打开' : '闭合'}`);
+                break;
+            case 'set_speed':
+                execState.speed = instr.speed;
+                log(`设置速度: ${instr.speed}`);
+                break;
+            case 'set_motion_order':
+                execState.motionOrder = instr.order || 'WSE';
+                log(`设置关节顺序: ${execState.motionOrder}`);
+                break;
+            case 'move_once': {
+                await executeMoveOnce();
+                break;
+            }
+            case 'wait':
+                log(`等待 ${instr.seconds} 秒...`, 'warn');
+                await sleep(instr.seconds * 1000);
+                break;
+            case 'loop':
+                log(`开始循环 ${instr.times} 次`);
+                for (let i = 0; i < instr.times; i++) {
+                    if (execState.stopRequested) throw new Error('STOPPED');
+                    log(`循环第 ${i+1}/${instr.times} 次`);
+                    await runInstructionSequence(instr.body, true);
+                }
+                break;
+        }
+    }
+
+    async function runInstructionSequence(instructions, flushAtEnd) {
+        log(`[SEQ] start: ${instructions.length} items`);
+        for (let idx = 0; idx < instructions.length; idx++) {
+            const instr = instructions[idx];
+
+            // 自动模式：存在待执行目标时，在下一条指令前先提交执行，保证“按块顺序执行”。
+            if (
+                CONFIG.autoExecuteOnSet &&
+                hasPendingMotion() &&
+                instr.type !== 'move_once' &&
+                instr.type !== 'loop' &&
+                instr.type !== 'set_speed' &&
+                instr.type !== 'set_motion_order'
+            ) {
+                await executeMoveOnce();
+            }
+
+            log(`[SEQ-${idx}] ${instr.type}`);
+            await executeInstruction(instr);
+            log(`[SEQ-${idx}-OK]`);
+        }
+
+        // 序列结束时把最后一组设置提交出去，避免只设置不执行。
+        log(`[SEQ] end: pending=${hasPendingMotion()}`);
+        if (flushAtEnd && CONFIG.autoExecuteOnSet && hasPendingMotion()) {
+            log(`[SEQ] final flush`);
+            await executeMoveOnce();
+        }
+        log(`[SEQ] complete`);
+    }
+
+    async function executeProgram(instructions) {
+        log(`[PROG] 开始: ${instructions.length}条指令`);
+        execState.stopRequested = false;
+        execState.currentAngles = [CONFIG.homeWaist, CONFIG.homeShoulder, CONFIG.homeElbow];
+        execState.currentGripper = CONFIG.homeGripper;
+        execState.targetAngles = [CONFIG.homeWaist, CONFIG.homeShoulder, CONFIG.homeElbow];
+        execState.targetGripper = CONFIG.homeGripper;
+        execState.speed = 'medium';
+        execState.motionOrder = 'WSE';
+
+        try {
+            await runInstructionSequence(instructions, true);
+            log(`[PROG] 成功完成`);
+        } catch (err) {
+            log(`[PROG] 错误: ${err.message}`, 'error');
+            throw err;
+        }
+    }
+
+    function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function getCurrentLevelJudgeWindow() {
+        const level = activeLevels[gameState.currentLevel];
+        if (level && Number.isFinite(Number(level.judgeWindow))) {
+            return Number(level.judgeWindow);
+        }
+        return Number(CONFIG.judgeWindow);
+    }
+
+    // ==================== 关卡管理 ====================
+    function renderLevelParams(level) {
+        const isEasy = currentDifficulty === 'easy';
+        const formatPoint = (arr) => {
+            if (isEasy) return JSON.stringify(arr);
+            return `J1=${arr[0]}°, R=${arr[1]}cm, Y=${arr[2]}cm`;
+        };
+        document.getElementById('lbl-bin1').textContent = isEasy ? '格子1 角度' : '格子1 参数(J1/R/Y)';
+        document.getElementById('lbl-bin2').textContent = isEasy ? '格子2 角度' : '格子2 参数(J1/R/Y)';
+        document.getElementById('lbl-bin3').textContent = isEasy ? '格子3 角度' : '格子3 参数(J1/R/Y)';
+        document.getElementById('lbl-in').textContent = isEasy ? '投入格 角度' : '投入格 参数(J1/R/Y)';
+        document.getElementById('lbl-out').textContent = isEasy ? '末端点 角度' : '末端点 参数(J1/R/Y)';
+        document.getElementById('p-bin1').textContent = formatPoint(level.bin1);
+        document.getElementById('p-bin2').textContent = formatPoint(level.bin2);
+        document.getElementById('p-bin3').textContent = formatPoint(level.bin3);
+        document.getElementById('p-in').textContent = formatPoint(level.inSlot);
+        document.getElementById('p-out').textContent = formatPoint(level.outSlot);
+    }
+
+    function applyDifficulty(mode) {
+        currentDifficulty = mode === 'hard' ? 'hard' : 'easy';
+        activeLevels = buildLevelsForDifficulty(currentDifficulty);
+        const btn = document.getElementById('difficulty-btn');
+        btn.textContent = currentDifficulty === 'easy' ? '难度: 简单(角度)' : '难度: 困难(推算角度)';
+        refreshLevelSelector();
+        updateToolboxByDifficulty();
+    }
+
+    function refreshLevelSelector() {
+        const selector = document.getElementById('level-select');
+        if (!selector) return;
+
+        const options = activeLevels.map((level, index) => {
+            return `<option value="${index}">第 ${level.id} 关: ${level.name}</option>`;
+        });
+        selector.innerHTML = options.join('');
+
+        if (gameState.currentLevel >= 0 && gameState.currentLevel < activeLevels.length) {
+            selector.value = String(gameState.currentLevel);
+        } else {
+            selector.value = '0';
+        }
+    }
+
+    function loadLevel(levelIndex) {
+        if (!Array.isArray(activeLevels) || activeLevels.length === 0) {
+            return;
+        }
+        const parsed = Number(levelIndex);
+        const safeLevelIndex = Number.isFinite(parsed) ? Math.max(0, Math.min(activeLevels.length - 1, parsed)) : 0;
+        const level = activeLevels[safeLevelIndex];
+        gameState.currentLevel = safeLevelIndex;
+        gameState.passCount = 0;
+        gameState.countingEnabled = false;
+        gameState.timerSeconds = CONFIG.programmingTime;
+
+        // 更新UI
+        document.getElementById('level-text').textContent = `第 ${level.id} 关 / 共 ${activeLevels.length} 关`;
+        document.getElementById('target-pass').textContent = level.requiredPass;
+        document.getElementById('task-desc').textContent = level.desc;
+        document.getElementById('pass-count').textContent = '0';
+        const selector = document.getElementById('level-select');
+        if (selector) selector.value = String(safeLevelIndex);
+
+        // 参数
+        document.getElementById('p-home').textContent = `[${CONFIG.homeWaist}, ${CONFIG.homeShoulder}, ${CONFIG.homeElbow}], W=${CONFIG.fixedWrist}`;
+        renderLevelParams(level);
+
+        updateLives();
+        updateTimer();
+        startTimer();
+
+        log(`加载关卡 ${level.id}: ${level.name}`, 'success');
+    }
+
+    function updateLives() {
+        const livesEl = document.getElementById('lives');
+        let html = '';
+        for (let i = 0; i < 3; i++) {
+            if (i < gameState.lives) {
+                html += '<span class="heart">❤</span>';
+            } else {
+                html += '<span class="heart lost">❤</span>';
+            }
+        }
+        livesEl.innerHTML = html;
+    }
+
+    function updateTimer() {
+        const minutes = Math.floor(gameState.timerSeconds / 60);
+        const seconds = gameState.timerSeconds % 60;
+        const timerEl = document.getElementById('timer');
+        timerEl.textContent = `${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}`;
+
+        timerEl.classList.remove('warning', 'danger');
+        if (gameState.timerSeconds <= 30) {
+            timerEl.classList.add('danger');
+        } else if (gameState.timerSeconds <= 60) {
+            timerEl.classList.add('warning');
+        }
+    }
+
+    function startTimer() {
+        stopTimer();
+        gameState.timerInterval = setInterval(() => {
+            if (gameState.isRunning) return; // 运行时暂停倒计时
+
+            gameState.timerSeconds--;
+            updateTimer();
+
+            if (gameState.timerSeconds <= 0) {
+                stopTimer();
+                log('时间到！自动运行程序...', 'warn');
+                runProgram();
+            }
+        }, 1000);
+    }
+
+    function stopTimer() {
+        if (gameState.timerInterval) {
+            clearInterval(gameState.timerInterval);
+            gameState.timerInterval = null;
+        }
+    }
+
+    // ==================== 运行与判定 ====================
+    async function runProgram() {
+        if (gameState.isRunning) return;
+        if (!serialConnected) {
+            log('未连接Arduino，无法运行程序', 'error');
+            return;
+        }
+
+        stopTimer();
+        gameState.isRunning = true;
+        gameState.passCount = 0;
+        gameState.countingEnabled = false;
+        document.getElementById('pass-count').textContent = '0';
+        document.getElementById('run-btn').disabled = true;
+        document.getElementById('stop-btn').disabled = false;
+
+        log('========== 开始执行程序 ==========', 'success');
+
+        try {
+            const instructions = compileBlockly();
+            validateInstructionAngles(instructions);
+            log(`编译完成，共 ${instructions.length} 条指令`);
+
+            // 只有正式开始执行动作后才允许PASS计数。
+            gameState.countingEnabled = true;
+            await executeProgram(instructions);
+        } catch (e) {
+            gameState.countingEnabled = false;
+            if (e.message !== 'STOPPED') {
+                log('执行错误: ' + e.message, 'error');
+            }
+            gameState.isRunning = false;
+            document.getElementById('run-btn').disabled = false;
+            document.getElementById('stop-btn').disabled = true;
+            startTimer();
+            return;
+        }
+
+        log('程序执行完毕，进入判定窗口...', 'warn');
+
+        // 判定窗口
+        const judgeWindowSeconds = getCurrentLevelJudgeWindow();
+        log(`本关判定窗口: ${judgeWindowSeconds} 秒`, 'info');
+
+        gameState.judgeTimeout = setTimeout(() => {
+            gameState.judgeTimeout = null;
+            gameState.isRunning = false;
+            gameState.countingEnabled = false;
+            document.getElementById('run-btn').disabled = false;
+            document.getElementById('stop-btn').disabled = true;
+
+            // 计算判定窗口内的通过次数
+            const level = activeLevels[gameState.currentLevel];
+
+            log(`判定窗口结束，通过次数: ${gameState.passCount}`, 'info');
+
+            let success = gameState.passCount >= level.requiredPass;
+
+            // 第5关额外检查
+            if (success && level.mustReturnBin !== null) {
+                const binState = gameState.binStatus[level.mustReturnBin];
+                if (binState !== 1) {
+                    log(`格子${level.mustReturnBin}未检测到物体，判定失败`, 'error');
+                    success = false;
+                }
+            }
+
+            if (success) {
+                onLevelSuccess();
+            } else {
+                onLevelFail();
+            }
+        }, judgeWindowSeconds * 1000);
+    }
+
+    function stopProgram() {
+        execState.stopRequested = true;
+        socket.emit('emergency_stop');
+        log('程序已停止', 'warn');
+
+        if (gameState.judgeTimeout) {
+            clearTimeout(gameState.judgeTimeout);
+            gameState.judgeTimeout = null;
+        }
+
+        gameState.isRunning = false;
+        gameState.countingEnabled = false;
+        document.getElementById('run-btn').disabled = false;
+        document.getElementById('stop-btn').disabled = true;
+    }
+
+    function onLevelSuccess() {
+        log('🎉 关卡通过！', 'success');
+        moveToHomePose();
+
+        if (gameState.currentLevel >= activeLevels.length - 1) {
+            // 通关
+            document.getElementById('modal-win').classList.add('show');
+        } else {
+            document.getElementById('success-msg').textContent = `准备进入第 ${gameState.currentLevel + 2} 关`;
+            document.getElementById('modal-success').classList.add('show');
+        }
+    }
+
+    function onLevelFail() {
+        gameState.lives--;
+        updateLives();
+        log(`😢 挑战失败，剩余机会: ${gameState.lives}`, 'error');
+        moveToHomePose();
+
+        if (gameState.lives <= 0) {
+            document.getElementById('modal-gameover').classList.add('show');
+        } else {
+            document.getElementById('fail-msg').textContent = `剩余机会: ${gameState.lives}`;
+            document.getElementById('modal-fail').classList.add('show');
+        }
+    }
+
+    function resetLevel() {
+        stopProgram();
+        stopTimer();
+        gameState.passCount = 0;
+        gameState.countingEnabled = false;
+        document.getElementById('pass-count').textContent = '0';
+        gameState.timerSeconds = CONFIG.programmingTime;
+        updateTimer();
+        startTimer();
+        log('关卡已重置', 'warn');
+    }
+
+    // ==================== 按钮事件 ====================
+    document.getElementById('run-btn').onclick = runProgram;
+    document.getElementById('stop-btn').onclick = stopProgram;
+    document.getElementById('home-btn').onclick = moveToHomePose;
+    document.getElementById('reset-btn').onclick = resetLevel;
+    document.getElementById('clear-btn').onclick = () => {
+        workspace.clear();
+        log('积木已清空');
+    };
+
+    document.getElementById('difficulty-btn').onclick = () => {
+        const next = currentDifficulty === 'easy' ? 'hard' : 'easy';
+        applyDifficulty(next);
+        workspace.clear();
+        loadLevel(0);
+        log(`已切换到${currentDifficulty === 'easy' ? '简单' : '困难'}难度`, 'success');
+    };
+
+    document.getElementById('level-select').onchange = (e) => {
+        if (gameState.isRunning) {
+            e.target.value = String(gameState.currentLevel);
+            log('程序运行中，无法切换关卡', 'warn');
+            return;
+        }
+        const nextLevel = parseInt(e.target.value, 10);
+        if (!Number.isFinite(nextLevel)) {
+            e.target.value = String(gameState.currentLevel);
+            return;
+        }
+        workspace.clear();
+        loadLevel(nextLevel);
+    };
+
+    document.getElementById('next-level-btn').onclick = () => {
+        document.getElementById('modal-success').classList.remove('show');
+        workspace.clear();
+        loadLevel(gameState.currentLevel + 1);
+    };
+
+    document.getElementById('retry-btn').onclick = () => {
+        document.getElementById('modal-fail').classList.remove('show');
+        resetLevel();
+    };
+
+    document.getElementById('restart-btn').onclick = () => {
+        document.getElementById('modal-gameover').classList.remove('show');
+        gameState.lives = 3;
+        workspace.clear();
+        loadLevel(0);
+    };
+
+    document.getElementById('playagain-btn').onclick = () => {
+        document.getElementById('modal-win').classList.remove('show');
+        gameState.lives = 3;
+        workspace.clear();
+        loadLevel(0);
+    };
+
+    // 设置面板
+    document.getElementById('settings-toggle').onclick = () => {
+        document.getElementById('settings-panel').classList.toggle('show');
+    };
+
+    function parseIntOrDefault(value, defaultValue) {
+        const n = parseInt(value, 10);
+        return Number.isFinite(n) ? n : defaultValue;
+    }
+
+    document.getElementById('apply-cfg').onclick = () => {
+        CONFIG.programmingTime = parseIntOrDefault(document.getElementById('cfg-time').value, CONFIG.programmingTime);
+        CONFIG.judgeWindow = parseIntOrDefault(document.getElementById('cfg-judge').value, CONFIG.judgeWindow);
+        CONFIG.speedSlow = parseIntOrDefault(document.getElementById('cfg-slow').value, CONFIG.speedSlow);
+        CONFIG.speedMedium = parseIntOrDefault(document.getElementById('cfg-medium').value, CONFIG.speedMedium);
+        CONFIG.speedFast = parseIntOrDefault(document.getElementById('cfg-fast').value, CONFIG.speedFast);
+        CONFIG.jointSettleMs = parseIntOrDefault(document.getElementById('cfg-joint-settle').value, CONFIG.jointSettleMs);
+        CONFIG.gripperActionMs = parseIntOrDefault(document.getElementById('cfg-gripper-action').value, CONFIG.gripperActionMs);
+        CONFIG.gripperHoldMs = parseIntOrDefault(document.getElementById('cfg-gripper-hold').value, CONFIG.gripperHoldMs);
+        CONFIG.instructionGapMs = parseIntOrDefault(document.getElementById('cfg-instr-gap').value, CONFIG.instructionGapMs);
+        CONFIG.homeGripper = parseIntOrDefault(document.getElementById('cfg-home-gripper').value, CONFIG.homeGripper);
+
+        LEVEL_PARAMS.easy.bin1 = parseTripleInput(document.getElementById('cfg-bin1').value, LEVEL_PARAMS.easy.bin1);
+        LEVEL_PARAMS.easy.bin2 = parseTripleInput(document.getElementById('cfg-bin2').value, LEVEL_PARAMS.easy.bin2);
+        LEVEL_PARAMS.easy.bin3 = parseTripleInput(document.getElementById('cfg-bin3').value, LEVEL_PARAMS.easy.bin3);
+        LEVEL_PARAMS.easy.inSlot = parseTripleInput(document.getElementById('cfg-inslot').value, LEVEL_PARAMS.easy.inSlot);
+        LEVEL_PARAMS.easy.outSlot = parseTripleInput(document.getElementById('cfg-outslot').value, LEVEL_PARAMS.easy.outSlot);
+
+        refreshPointInputs();
+        applyDifficulty(currentDifficulty);
+
+        socket.emit('set_fixed_wrist', { wrist: CONFIG.fixedWrist });
+
+        // 更新显示
+        document.getElementById('p-home').textContent = `[${CONFIG.homeWaist}, ${CONFIG.homeShoulder}, ${CONFIG.homeElbow}], W=${CONFIG.fixedWrist}`;
+        loadLevel(gameState.currentLevel);
+
+        document.getElementById('settings-panel').classList.remove('show');
+        log('设置已应用', 'success');
+    };
+
+    // 一键回初始位，便于调试是否能下发运动命令
+    async function moveToHomePose() {
+        if (!serialConnected) {
+            log('无法归位: Arduino未连接', 'error');
+            return;
+        }
+        log('正在返回初始位置...', 'info');
+        try {
+            await sendPoseAndWait(
+                [CONFIG.homeWaist, CONFIG.homeShoulder, CONFIG.homeElbow],
+                CONFIG.homeGripper,
+                CONFIG.speedMedium,
+                CONFIG.fixedWrist
+            );
+            execState.currentAngles = [CONFIG.homeWaist, CONFIG.homeShoulder, CONFIG.homeElbow];
+            execState.currentGripper = CONFIG.homeGripper;
+            execState.targetAngles = [...execState.currentAngles];
+            execState.targetGripper = execState.currentGripper;
+            log('已回到初始位置', 'success');
+        } catch (e) {
+            log('归位时发生错误: ' + e.message, 'error');
+        }
+    }
+
+    // ==================== 初始化 ====================
+    refreshPointInputs();
+    applyDifficulty('easy');
+    loadLevel(0);
+    log('游戏初始化完成', 'success');
+    </script>
+</body>
+</html>

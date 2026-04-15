@@ -1,0 +1,511 @@
+{
+  "meta": {
+    "version": 1,
+    "created_at": "2026-04-15 15:12:25"
+  },
+  "params": {
+    "home_j1": 90,
+    "home_j2": 150,
+    "home_j3": 160,
+    "home_wrist": 45,
+    "gripper_open": 70,
+    "gripper_close": 100,
+    "servo_min": 100,
+    "servo_max": 510
+  },
+  "snapshots": [],
+  "actions": [
+    {
+      "time": "2026-04-15 15:12:25",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:12:31",
+      "action": "POSE [170,170,140] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:12:32",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:12:43",
+      "action": "[串口] BIN 1 1"
+    },
+    {
+      "time": "2026-04-15 15:12:43",
+      "action": "[串口] BIN 2 1"
+    },
+    {
+      "time": "2026-04-15 15:12:45",
+      "action": "[串口] BIN 1 0"
+    },
+    {
+      "time": "2026-04-15 15:12:45",
+      "action": "[串口] BIN 2 0"
+    },
+    {
+      "time": "2026-04-15 15:12:58",
+      "action": "[串口] BIN 2 1"
+    },
+    {
+      "time": "2026-04-15 15:12:58",
+      "action": "[串口] BIN 2 0"
+    },
+    {
+      "time": "2026-04-15 15:13:00",
+      "action": "[串口] BIN 2 1"
+    },
+    {
+      "time": "2026-04-15 15:13:06",
+      "action": "[串口] BIN 2 0"
+    },
+    {
+      "time": "2026-04-15 15:13:31",
+      "action": "POSE [170,180,140] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:13:32",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:13:42",
+      "action": "POSE [170,180,140] wrist=45 gripper=120 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:13:43",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:13:53",
+      "action": "POSE [170,180,140] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:13:54",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:13:55",
+      "action": "POSE [170,180,140] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:13:55",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:14:02",
+      "action": "POSE [170,170,140] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:14:03",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:14:13",
+      "action": "POSE [160,170,140] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:14:14",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:14:18",
+      "action": "POSE [160,180,140] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:14:19",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:14:37",
+      "action": "[串口] BIN 2 1"
+    },
+    {
+      "time": "2026-04-15 15:14:37",
+      "action": "[串口] BIN 2 0"
+    },
+    {
+      "time": "2026-04-15 15:14:49",
+      "action": "[串口] BIN 2 1"
+    },
+    {
+      "time": "2026-04-15 15:14:49",
+      "action": "[串口] BIN 2 0"
+    },
+    {
+      "time": "2026-04-15 15:14:50",
+      "action": "[串口] BIN 2 1"
+    },
+    {
+      "time": "2026-04-15 15:14:51",
+      "action": "[串口] BIN 1 1"
+    },
+    {
+      "time": "2026-04-15 15:14:54",
+      "action": "[串口] BIN 1 0"
+    },
+    {
+      "time": "2026-04-15 15:15:02",
+      "action": "[串口] BIN 2 0"
+    },
+    {
+      "time": "2026-04-15 15:15:05",
+      "action": "[串口] BIN 2 1"
+    },
+    {
+      "time": "2026-04-15 15:15:06",
+      "action": "[串口] BIN 2 0"
+    },
+    {
+      "time": "2026-04-15 15:15:08",
+      "action": "[串口] BIN 1 1"
+    },
+    {
+      "time": "2026-04-15 15:15:08",
+      "action": "[串口] BIN 2 1"
+    },
+    {
+      "time": "2026-04-15 15:15:09",
+      "action": "[串口] BIN 1 0"
+    },
+    {
+      "time": "2026-04-15 15:15:09",
+      "action": "[串口] BIN 2 0"
+    },
+    {
+      "time": "2026-04-15 15:25:13",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:25:43",
+      "action": "POSE [180,180,140] wrist=90 gripper=70 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:25:44",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:25:53",
+      "action": "POSE [180,180,140] wrist=45 gripper=70 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:25:54",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:26:06",
+      "action": "POSE [179,180,140] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:26:07",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:26:07",
+      "action": "POSE [179,180,140] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:26:08",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:26:12",
+      "action": "POSE [179,180,140] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:26:13",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:26:26",
+      "action": "POSE [179,175,140] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:26:26",
+      "action": "POSE [179,175,140] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:26:27",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:26:36",
+      "action": "POSE [179,175,135] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:26:37",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:26:47",
+      "action": "POSE [179,175,145] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:26:48",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:26:53",
+      "action": "POSE [179,175,147] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:26:54",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:27:29",
+      "action": "POSE [179,175,1] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:27:30",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:27:41",
+      "action": "POSE [170,175,147] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:27:41",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:27:51",
+      "action": "POSE [173,175,147] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:27:51",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:27:57",
+      "action": "POSE [167,175,147] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:27:58",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:27:58",
+      "action": "[串口] BIN 1 0"
+    },
+    {
+      "time": "2026-04-15 15:27:59",
+      "action": "[串口] BIN 2 0"
+    },
+    {
+      "time": "2026-04-15 15:28:22",
+      "action": "POSE [167,175,147] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:28:23",
+      "action": "POSE [167,175,147] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:28:23",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:28:29",
+      "action": "POSE [167,175,14] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:28:30",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:28:38",
+      "action": "POSE [157,175,147] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:28:39",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:28:47",
+      "action": "POSE [157,179,147] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:28:48",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:28:56",
+      "action": "POSE [157,170,147] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:28:56",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:29:04",
+      "action": "POSE [157,173,147] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:29:05",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:29:20",
+      "action": "POSE [157,173,147] wrist=45 gripper=120 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:29:21",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:29:26",
+      "action": "POSE [157,173,14] wrist=45 gripper=120 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:29:27",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:29:30",
+      "action": "POSE [157,173,147] wrist=45 gripper=120 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:29:31",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:29:35",
+      "action": "[串口] BIN 2 1"
+    },
+    {
+      "time": "2026-04-15 15:29:37",
+      "action": "[串口] PASS +1"
+    },
+    {
+      "time": "2026-04-15 15:29:39",
+      "action": "[串口] BIN 1 0"
+    },
+    {
+      "time": "2026-04-15 15:29:39",
+      "action": "[串口] BIN 2 0"
+    },
+    {
+      "time": "2026-04-15 15:29:44",
+      "action": "[串口] BIN 1 1"
+    },
+    {
+      "time": "2026-04-15 15:29:44",
+      "action": "[串口] BIN 2 1"
+    },
+    {
+      "time": "2026-04-15 15:29:51",
+      "action": "POSE [157,173,14] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:29:52",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:29:58",
+      "action": "[串口] BIN 1 0"
+    },
+    {
+      "time": "2026-04-15 15:29:58",
+      "action": "[串口] BIN 2 0"
+    },
+    {
+      "time": "2026-04-15 15:30:12",
+      "action": "POSE [179,175,147] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:30:13",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:30:14",
+      "action": "[串口] BIN 1 1"
+    },
+    {
+      "time": "2026-04-15 15:30:14",
+      "action": "[串口] BIN 2 1"
+    },
+    {
+      "time": "2026-04-15 15:30:28",
+      "action": "POSE [179,173,147] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:30:29",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:30:33",
+      "action": "POSE [179,173,147] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:30:34",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:30:41",
+      "action": "POSE [179,172,147] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:30:42",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:30:44",
+      "action": "POSE [179,175,147] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:30:45",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:30:59",
+      "action": "[串口] BIN 1 0"
+    },
+    {
+      "time": "2026-04-15 15:31:19",
+      "action": "POSE [179,175,150] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:31:20",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:31:36",
+      "action": "[串口] BIN 1 1"
+    },
+    {
+      "time": "2026-04-15 15:31:42",
+      "action": "POSE [167,175,15] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:31:43",
+      "action": "[串口] BIN 1 0"
+    },
+    {
+      "time": "2026-04-15 15:31:43",
+      "action": "[串口] BIN 2 0"
+    },
+    {
+      "time": "2026-04-15 15:31:43",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:31:50",
+      "action": "POSE [167,175,150] wrist=45 gripper=90 speed_ms=800"
+    },
+    {
+      "time": "2026-04-15 15:31:51",
+      "action": "[串口] POSE_DONE"
+    },
+    {
+      "time": "2026-04-15 15:31:53",
+      "action": "[串口] BIN 1 1"
+    },
+    {
+      "time": "2026-04-15 15:31:53",
+      "action": "[串口] BIN 2 1"
+    },
+    {
+      "time": "2026-04-15 15:32:02",
+      "action": "[串口] PASS +1"
+    }
+  ]
+}

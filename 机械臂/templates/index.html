@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>马达控制界面</title>
+    <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f0f0f0;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+        .status {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 10px;
+            background-color: #f8f8f8;
+            border-radius: 5px;
+        }
+        .status-indicator {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .status-indicator.connected {
+            background-color: #4CAF50;
+        }
+        .status-indicator.disconnected {
+            background-color: #f44336;
+        }
+        .status-indicator.error {
+            background-color: #ff9800;
+        }
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        button.connect {
+            background-color: #4CAF50;
+            color: white;
+        }
+        button.disconnect {
+            background-color: #f44336;
+            color: white;
+        }
+        button.emergency {
+            background-color: #ff9800;
+            color: white;
+        }
+        .motor-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 20px 0;
+        }
+        .motor-visualization {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            margin: 20px 0;
+            background-color: #f5f5f5;
+            border-radius: 10px;
+            border: 2px solid #ddd;
+            user-select: none;
+        }
+        .motor-base {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 150px;
+            height: 50px;
+            background-color: #333;
+            border-radius: 10px;
+            pointer-events: none;
+        }
+        .motor-arm {
+            position: absolute;
+            bottom: 50px;
+            left: 50%;
+            width: 10px;
+            height: 150px;
+            background-color: #666;
+            transform: translateX(-50%);
+            transform-origin: bottom center;
+            pointer-events: none;
+            transition: transform 0.05s linear;
+        }
+        .motor-arm::after {
+            content: '';
+            position: absolute;
+            top: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 30px;
+            height: 20px;
+            background-color: #ff9800;
+            border-radius: 5px;
+        }
+        .angle-display {
+            font-size: 24px;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .serial-log {
+            margin-top: 20px;
+            padding: 10px;
+            background-color: #f8f8f8;
+            border-radius: 5px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .log-entry {
+            margin: 5px 0;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .sensor-panel {
+            background-color: #ecfff5;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 12px;
+        }
+        .sensor-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-top: 8px;
+        }
+        .sensor-item {
+            min-width: 120px;
+        }
+        .sensor-value {
+            font-size: 22px;
+            font-weight: bold;
+            color: #166534;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>马达控制界面</h1>
+        
+        <div class="status">
+            <div>
+                <span>连接状态: </span>
+                <span class="status-indicator disconnected" id="status-indicator"></span>
+                <span id="status-text">未连接</span>
+            </div>
+            <div id="port-info"></div>
+        </div>
+        
+        <div class="controls">
+            <button class="connect" id="connect-btn">连接设备</button>
+            <button class="disconnect" id="disconnect-btn" disabled>断开连接</button>
+            <button class="emergency" id="emergency-btn" disabled>紧急停止</button>
+        </div>
+        
+        <div style="background-color: #f0f0f0; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
+            <p style="margin-top: 0;"><strong>键盘控制说明：</strong></p>
+            <p>
+                <strong>← →</strong> 或 <strong>A/D</strong> - 调整角度<br>
+                <strong>↑</strong> - 增加 5°<br>
+                <strong>↓</strong> - 减少 5°<br>
+                <strong>空格</strong> - 回到 0°
+            </p>
+        </div>
+        
+        <div class="motor-container">
+            <div class="motor-visualization" id="motor-visualization">
+                <div class="motor-base"></div>
+                <div class="motor-arm" id="motor-arm"></div>
+            </div>
+            <div class="angle-display">
+                当前角度: <span id="current-angle">0</span>°
+            </div>
+        </div>
+
+        <div style="background-color:#f8f8f8;padding:15px;border-radius:5px;">
+            <h3 style="margin:0 0 10px 0;">POSE 测试（全角度可调）</h3>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                <label>J1 <input id="j1" type="number" min="0" max="180" value="90" style="width:70px;"></label>
+                <label>J2 <input id="j2" type="number" min="0" max="180" value="90" style="width:70px;"></label>
+                <label>J3 <input id="j3" type="number" min="0" max="180" value="90" style="width:70px;"></label>
+                <label>腕部 <input id="wrist" type="number" min="0" max="180" value="90" style="width:70px;"></label>
+                <label>夹爪角度 <input id="gripper-angle" type="number" min="0" max="180" value="70" style="width:80px;"></label>
+                <label>速度(ms) <input id="speed" type="number" min="0" max="20000" value="800" style="width:90px;"></label>
+                <button id="send-pose-btn">发送POSE</button>
+            </div>
+            <div style="margin-top:10px;display:flex;gap:20px;flex-wrap:wrap;">
+                <div>通过计数: <strong id="pass-count">0</strong></div>
+                <div>格子1: <strong id="bin1">?</strong></div>
+                <div>格子2: <strong id="bin2">?</strong></div>
+                <div>格子3: <strong id="bin3">?</strong></div>
+            </div>
+        </div>
+
+        <div class="sensor-panel">
+            <h3 style="margin:0 0 10px 0;">超声波传感器调试</h3>
+            <div>最新距离: <span class="sensor-value" id="sensor-current">--</span> cm</div>
+            <div class="sensor-grid">
+                <div class="sensor-item">最小值: <strong id="sensor-min">--</strong> cm</div>
+                <div class="sensor-item">最大值: <strong id="sensor-max">--</strong> cm</div>
+                <div class="sensor-item">采样数: <strong id="sensor-samples">0</strong></div>
+                <div class="sensor-item">最后上报: <strong id="sensor-last-time">--</strong></div>
+            </div>
+        </div>
+
+        <div style="background-color:#eef6ff;padding:15px;border-radius:5px;margin-top:12px;">
+            <h3 style="margin:0 0 10px 0;">脉宽校准（SERVOMIN/SERVOMAX）</h3>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                <label>SERVOMIN <input id="servo-min" type="number" min="50" max="1000" value="100" style="width:90px;"></label>
+                <label>SERVOMAX <input id="servo-max" type="number" min="50" max="1000" value="510" style="width:90px;"></label>
+                <button id="apply-calib-btn">应用校准</button>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px;">
+                <label>通道CH <input id="pulse-ch" type="number" min="0" max="15" value="1" style="width:70px;"></label>
+                <label>脉宽Count <input id="pulse-val" type="number" min="0" max="4095" value="300" style="width:90px;"></label>
+                <button id="send-pulse-btn">发送PULSE</button>
+            </div>
+            <p style="margin-top:8px;font-size:12px;color:#444;">建议流程：先用PULSE测0°和180°对应count，再把结果填入SERVOMIN/SERVOMAX应用。</p>
+        </div>
+
+        <div style="background-color:#fffbe6;padding:15px;border-radius:5px;margin-top:12px;">
+            <h3 style="margin:0 0 10px 0;">调试日志</h3>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                <label>初始位J1 <input id="log-home-j1" type="number" min="0" max="180" value="90" style="width:70px;"></label>
+                <label>初始位J2 <input id="log-home-j2" type="number" min="0" max="180" value="150" style="width:70px;"></label>
+                <label>初始位J3 <input id="log-home-j3" type="number" min="0" max="180" value="160" style="width:70px;"></label>
+                <label>腕固定角 <input id="log-home-wrist" type="number" min="0" max="180" value="45" style="width:70px;"></label>
+                <label>夹爪开角 <input id="log-gripper-open" type="number" min="0" max="180" value="70" style="width:70px;"></label>
+                <label>夹爪合角 <input id="log-gripper-close" type="number" min="0" max="180" value="100" style="width:70px;"></label>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;margin-top:8px;">
+                <button id="snapshot-params-btn">记录参数快照</button>
+                <button id="export-debug-log-btn">导出日志</button>
+                <button id="clear-debug-log-btn">清空调试日志</button>
+            </div>
+        </div>
+        
+        <div class="serial-log" id="serial-log">
+            <div class="log-entry">系统就绪</div>
+        </div>
+    </div>
+    
+    <script>
+        // 等待DOM加载完成后再执行
+        function initializeApp() {
+            console.log('[初始化] 开始初始化应用...');
+            
+            // 获取所有必需的元素
+            const motorVisualization = document.getElementById('motor-visualization');
+            const connectBtn = document.getElementById('connect-btn');
+            const disconnectBtn = document.getElementById('disconnect-btn');
+            const emergencyBtn = document.getElementById('emergency-btn');
+            const motorArm = document.getElementById('motor-arm');
+            const statusIndicator = document.getElementById('status-indicator');
+            const statusText = document.getElementById('status-text');
+            const portInfo = document.getElementById('port-info');
+            const currentAngleDisplay = document.getElementById('current-angle');
+            const serialLog = document.getElementById('serial-log');
+            const sendPoseBtn = document.getElementById('send-pose-btn');
+            const applyCalibBtn = document.getElementById('apply-calib-btn');
+            const sendPulseBtn = document.getElementById('send-pulse-btn');
+            const snapshotParamsBtn = document.getElementById('snapshot-params-btn');
+            const exportDebugLogBtn = document.getElementById('export-debug-log-btn');
+            const clearDebugLogBtn = document.getElementById('clear-debug-log-btn');
+            const passCountEl = document.getElementById('pass-count');
+            const sensorCurrentEl = document.getElementById('sensor-current');
+            const sensorMinEl = document.getElementById('sensor-min');
+            const sensorMaxEl = document.getElementById('sensor-max');
+            const sensorSamplesEl = document.getElementById('sensor-samples');
+            const sensorLastTimeEl = document.getElementById('sensor-last-time');
+            const binEls = {
+                1: document.getElementById('bin1'),
+                2: document.getElementById('bin2'),
+                3: document.getElementById('bin3')
+            };
+            
+            // 检查必需的元素
+            if (!motorVisualization) {
+                console.error('[错误] 未找到 motor-visualization 元素');
+                return;
+            }
+            if (!connectBtn) {
+                console.error('[错误] 未找到 connect-btn 元素');
+                return;
+            }
+            console.log('[初始化] ✓ 所有HTML元素已加载');
+            
+            // 状态变量
+            let currentAngle = 0;
+            let passCount = 0;
+            const debugLog = {
+                snapshots: [],
+                actions: [],
+                sensorReadings: []
+            };
+            const sensorStats = {
+                min: null,
+                max: null,
+                sampleCount: 0,
+                lastReportAt: '--'
+            };
+
+            function pushSensorReading(cm, rawLine, reportTime) {
+                sensorStats.sampleCount += 1;
+                sensorStats.lastReportAt = reportTime || new Date().toLocaleTimeString();
+
+                if (Number.isFinite(cm)) {
+                    if (sensorStats.min === null || cm < sensorStats.min) sensorStats.min = cm;
+                    if (sensorStats.max === null || cm > sensorStats.max) sensorStats.max = cm;
+                    if (sensorCurrentEl) sensorCurrentEl.textContent = cm.toFixed(2);
+                } else if (sensorCurrentEl) {
+                    sensorCurrentEl.textContent = '--';
+                }
+
+                if (sensorMinEl) sensorMinEl.textContent = sensorStats.min === null ? '--' : sensorStats.min.toFixed(2);
+                if (sensorMaxEl) sensorMaxEl.textContent = sensorStats.max === null ? '--' : sensorStats.max.toFixed(2);
+                if (sensorSamplesEl) sensorSamplesEl.textContent = String(sensorStats.sampleCount);
+                if (sensorLastTimeEl) sensorLastTimeEl.textContent = sensorStats.lastReportAt;
+
+                debugLog.sensorReadings.push({
+                    time: sensorStats.lastReportAt,
+                    cm: Number.isFinite(cm) ? cm : null,
+                    raw: rawLine || ''
+                });
+                if (debugLog.sensorReadings.length > 500) {
+                    debugLog.sensorReadings.shift();
+                }
+            }
+            
+            // 连接到Socket.IO，改进稳定性
+            const socket = io.connect('http://' + window.location.hostname + ':5000', {
+                reconnection: true,
+                reconnectionDelay: 500,         // 更快的重连
+                reconnectionDelayMax: 3000,
+                reconnectionAttempts: Infinity, // 无限重连
+                transports: ['websocket']
+            });
+            console.log('[初始化] ✓ Socket.IO客户端已创建，并启用自动重连');
+            
+            // 通用日志函数
+            function addLogEntry(text) {
+                if (serialLog) {
+                    const entry = document.createElement('div');
+                    entry.className = 'log-entry';
+                    entry.textContent = `[${new Date().toLocaleTimeString()}] ${text}`;
+                    serialLog.appendChild(entry);
+                    serialLog.scrollTop = serialLog.scrollHeight;
+                }
+            }
+            
+            // Socket事件处理
+            socket.on('connect', () => {
+                console.log('[Socket] 已连接到服务器');
+                addLogEntry('✓ Socket.IO连接成功');
+                connectBtn.disabled = false;
+                socket.emit('get_debug_log');
+            });
+            
+            socket.on('connect_error', (error) => {
+                console.error('[Socket] 连接错误:', error);
+                addLogEntry('✗ Socket.IO连接失败: ' + error);
+                statusIndicator.className = 'status-indicator error';
+                statusText.textContent = '连接失败';
+            });
+            
+            socket.on('disconnect', (reason) => {
+                console.log('[Socket] 已断开连接');
+                addLogEntry('✗ Socket.IO连接已断开');
+                statusIndicator.className = 'status-indicator disconnected';
+                statusText.textContent = '已断开';
+            });
+            
+            socket.on('connection_status', (data) => {
+                console.log('[连接状态]', data);
+                
+                if (data.status === 'connected') {
+                    statusIndicator.className = 'status-indicator connected';
+                    statusText.textContent = '已连接';
+                    portInfo.textContent = `端口: ${data.port}`;
+                    connectBtn.disabled = true;
+                    disconnectBtn.disabled = false;
+                    emergencyBtn.disabled = false;
+                    addLogEntry(`✓ Arduino已连接 (端口: ${data.port})`);
+                } else if (data.status === 'disconnected') {
+                    statusIndicator.className = 'status-indicator disconnected';
+                    statusText.textContent = '未连接';
+                    portInfo.textContent = '';
+                    connectBtn.disabled = false;
+                    disconnectBtn.disabled = true;
+                    emergencyBtn.disabled = true;
+                    addLogEntry('✗ Arduino已断开');
+                } else if (data.status === 'error') {
+                    statusIndicator.className = 'status-indicator error';
+                    statusText.textContent = '错误';
+                    portInfo.textContent = data.message;
+                    connectBtn.disabled = false;
+                    disconnectBtn.disabled = true;
+                    emergencyBtn.disabled = true;
+                    addLogEntry(`✗ 错误: ${data.message}`);
+                }
+            });
+            
+            socket.on('serial_response', (data) => {
+                if (data && data.data) {
+                    if (String(data.data).startsWith('PASS_CM ')) {
+                        return;
+                    }
+                    addLogEntry(data.data);
+                    debugLog.actions.push(`[串口] ${data.data}`);
+                    socket.emit('save_debug_action', { action: `[串口] ${data.data}` });
+                }
+            });
+
+            socket.on('pass_distance', (data) => {
+                if (!data) return;
+                const cm = Number(data.cm);
+                const distance = Number.isFinite(cm) ? cm : null;
+                const reportTime = data.time || new Date().toLocaleTimeString();
+                const rawLine = data.raw || `PASS_CM ${distance === null ? 'NaN' : distance}`;
+                pushSensorReading(distance, rawLine, reportTime);
+                addLogEntry(`[超声] ${rawLine}`);
+            });
+
+            socket.on('debug_log_loaded', (data) => {
+                if (!data) return;
+                if (data.params) {
+                    const p = data.params;
+                    const mapInput = (id, v) => {
+                        const el = document.getElementById(id);
+                        if (el && typeof v === 'number') el.value = String(v);
+                    };
+                    mapInput('servo-min', p.servo_min);
+                    mapInput('servo-max', p.servo_max);
+                    mapInput('log-home-j1', p.home_j1);
+                    mapInput('log-home-j2', p.home_j2);
+                    mapInput('log-home-j3', p.home_j3);
+                    mapInput('log-home-wrist', p.home_wrist);
+                    mapInput('log-gripper-open', p.gripper_open);
+                    mapInput('log-gripper-close', p.gripper_close);
+                }
+                debugLog.snapshots = Array.isArray(data.snapshots) ? data.snapshots : [];
+                debugLog.actions = Array.isArray(data.actions)
+                    ? data.actions.map(a => (typeof a === 'string' ? a : `${a.time || ''} ${a.action || ''}`.trim()))
+                    : [];
+                addLogEntry(`已加载调试日志: 快照${debugLog.snapshots.length}条, 动作${debugLog.actions.length}条`);
+            });
+
+            socket.on('debug_log_saved', (data) => {
+                if (data && data.type) {
+                    addLogEntry(`调试日志已写入文件(${data.type})`);
+                }
+            });
+
+            socket.on('debug_log_cleared', () => {
+                debugLog.snapshots.length = 0;
+                debugLog.actions.length = 0;
+                addLogEntry('调试日志文件已清空');
+            });
+
+            socket.on('servo_calibration', (data) => {
+                if (data) {
+                    const minEl = document.getElementById('servo-min');
+                    const maxEl = document.getElementById('servo-max');
+                    if (minEl && typeof data.pulse_min === 'number') minEl.value = String(data.pulse_min);
+                    if (maxEl && typeof data.pulse_max === 'number') maxEl.value = String(data.pulse_max);
+                    addLogEntry(`校准参数同步: SERVOMIN=${data.pulse_min}, SERVOMAX=${data.pulse_max}`);
+                }
+            });
+
+            socket.on('pulse_applied', (data) => {
+                if (data && data.line) {
+                    addLogEntry(`PULSE已应用: ${data.line}`);
+                }
+            });
+
+            socket.on('pass_event', (data) => {
+                const delta = (data && Number.isFinite(Number(data.delta))) ? Number(data.delta) : 1;
+                passCount += delta;
+                if (passCountEl) passCountEl.textContent = String(passCount);
+            });
+
+            socket.on('bin_status', (data) => {
+                if (!data) return;
+                const el = binEls[data.id];
+                if (el) el.textContent = (data.state === 1) ? '有物体' : '空';
+            });
+            
+            // 初始化按钮状态
+            disconnectBtn.disabled = true;
+            emergencyBtn.disabled = true;
+            console.log('[初始化] ✓ 按钮状态已初始化');
+            
+            // 更新马达臂位置
+            function updateMotorArm(angle) {
+                if (motorArm) {
+                    motorArm.style.transform = `translateX(-50%) rotate(${angle}deg)`;
+                }
+                if (currentAngleDisplay) {
+                    currentAngleDisplay.textContent = angle;
+                }
+            }
+            
+            // 按钮事件监听器
+            connectBtn.addEventListener('click', () => {
+                console.log('[按钮] 连接按钮被点击');
+                socket.emit('connect_serial', {});
+                addLogEntry('正在连接Arduino...');
+            });
+            console.log('[事件绑定] ✓ 连接按钮监听器已绑定');
+            
+            disconnectBtn.addEventListener('click', () => {
+                console.log('[按钮] 断开连接按钮被点击');
+                socket.emit('disconnect_serial');
+                addLogEntry('正在断开连接...');
+            });
+            console.log('[事件绑定] ✓ 断开连接按钮监听器已绑定');
+            
+            emergencyBtn.addEventListener('click', () => {
+                console.log('[按钮] 紧急停止按钮被点击');
+                socket.emit('emergency_stop');
+                updateMotorArm(0);
+                addLogEntry('⚠ 紧急停止');
+            });
+            console.log('[事件绑定] ✓ 紧急停止按钮监听器已绑定');
+            
+            // 键盘控制函数
+            function setAngle(newAngle) {
+                // 限制在 0~180° 范围内
+                newAngle = Math.max(0, Math.min(180, newAngle));
+                
+                if (newAngle !== currentAngle) {
+                    currentAngle = newAngle;
+                    updateMotorArm(currentAngle);
+                    socket.emit('send_angle', { angle: currentAngle });
+                    console.log('[键盘] 角度更新:', currentAngle + '°');
+                }
+            }
+            
+            // 键盘事件监听器
+            document.addEventListener('keydown', (e) => {
+                const step = 1; // 每次调整1度
+                const largeStep = 5; // 大步调整5度
+                
+                switch(e.key) {
+                    case 'ArrowLeft':
+                    case 'a':
+                    case 'A':
+                        console.log('[键盘] 左箭头/A - 减少角度');
+                        setAngle(currentAngle - step);
+                        e.preventDefault();
+                        break;
+                    case 'ArrowRight':
+                    case 'd':
+                    case 'D':
+                        console.log('[键盘] 右箭头/D - 增加角度');
+                        setAngle(currentAngle + step);
+                        e.preventDefault();
+                        break;
+                    case 'ArrowUp':
+                    case 'w':
+                    case 'W':
+                        console.log('[键盘] 上箭头/W - 增加5度');
+                        setAngle(currentAngle + largeStep);
+                        e.preventDefault();
+                        break;
+                    case 'ArrowDown':
+                    case 's':
+                    case 'S':
+                        console.log('[键盘] 下箭头/S - 减少5度');
+                        setAngle(currentAngle - largeStep);
+                        e.preventDefault();
+                        break;
+                    case ' ':
+                        console.log('[键盘] 空格 - 重置为0度');
+                        setAngle(0);
+                        e.preventDefault();
+                        break;
+                }
+            });
+            console.log('[事件绑定] ✓ 键盘事件监听器已绑定');
+            
+            addLogEntry('✓ 应用初始化完成，所有事件监听器已就绪');
+            console.log('[初始化] ✓✓✓ 应用完全初始化完成');
+
+            if (sendPoseBtn) {
+                sendPoseBtn.addEventListener('click', () => {
+                    const a1 = parseInt(document.getElementById('j1').value || '90', 10);
+                    const a2 = parseInt(document.getElementById('j2').value || '90', 10);
+                    const a3 = parseInt(document.getElementById('j3').value || '90', 10);
+                    const wrist = parseInt(document.getElementById('wrist').value || '90', 10);
+                    const gripperAngle = parseInt(document.getElementById('gripper-angle').value || '70', 10);
+                    const g = gripperAngle > 50 ? 1 : 0;
+                    const speedMs = parseInt(document.getElementById('speed').value || '800', 10);
+                    socket.emit('send_pose', {
+                        angles: [a1, a2, a3],
+                        gripper: g,
+                        gripper_angle: gripperAngle,
+                        wrist: wrist,
+                        speed_ms: speedMs
+                    });
+                    addLogEntry(`发送POSE: [${a1},${a2},${a3}] wrist=${wrist} gripper_angle=${gripperAngle} speed_ms=${speedMs}`);
+                    const action = `POSE [${a1},${a2},${a3}] wrist=${wrist} gripper=${gripperAngle} speed_ms=${speedMs}`;
+                    debugLog.actions.push(action);
+                    socket.emit('save_debug_action', { action });
+                });
+            }
+
+            if (applyCalibBtn) {
+                applyCalibBtn.addEventListener('click', () => {
+                    const pulseMin = parseInt(document.getElementById('servo-min').value || '100', 10);
+                    const pulseMax = parseInt(document.getElementById('servo-max').value || '510', 10);
+                    socket.emit('set_servo_calibration', { pulse_min: pulseMin, pulse_max: pulseMax });
+                    addLogEntry(`发送CALIB: SERVOMIN=${pulseMin}, SERVOMAX=${pulseMax}`);
+                    const action = `CALIB ${pulseMin} ${pulseMax}`;
+                    debugLog.actions.push(action);
+                    socket.emit('save_debug_action', { action });
+                });
+            }
+
+            if (sendPulseBtn) {
+                sendPulseBtn.addEventListener('click', () => {
+                    const ch = parseInt(document.getElementById('pulse-ch').value || '0', 10);
+                    const pulse = parseInt(document.getElementById('pulse-val').value || '300', 10);
+                    socket.emit('send_raw_pulse', { channel: ch, pulse: pulse });
+                    addLogEntry(`发送PULSE: CH${ch}=${pulse}`);
+                    const action = `PULSE CH${ch} ${pulse}`;
+                    debugLog.actions.push(action);
+                    socket.emit('save_debug_action', { action });
+                });
+            }
+
+            if (snapshotParamsBtn) {
+                snapshotParamsBtn.addEventListener('click', () => {
+                    const snapshot = {
+                        time: new Date().toLocaleString(),
+                        servoMin: parseInt(document.getElementById('servo-min').value || '100', 10),
+                        servoMax: parseInt(document.getElementById('servo-max').value || '510', 10),
+                        homeJ1: parseInt(document.getElementById('log-home-j1').value || '90', 10),
+                        homeJ2: parseInt(document.getElementById('log-home-j2').value || '90', 10),
+                        homeJ3: parseInt(document.getElementById('log-home-j3').value || '90', 10),
+                        homeWrist: parseInt(document.getElementById('log-home-wrist').value || '90', 10),
+                        gripperOpen: parseInt(document.getElementById('log-gripper-open').value || '70', 10),
+                        gripperClose: parseInt(document.getElementById('log-gripper-close').value || '100', 10)
+                    };
+                    debugLog.snapshots.push(snapshot);
+                    addLogEntry(`参数快照已记录: SERVOMIN=${snapshot.servoMin}, SERVOMAX=${snapshot.servoMax}`);
+                    socket.emit('save_debug_snapshot', {
+                        servo_min: snapshot.servoMin,
+                        servo_max: snapshot.servoMax,
+                        home_j1: snapshot.homeJ1,
+                        home_j2: snapshot.homeJ2,
+                        home_j3: snapshot.homeJ3,
+                        home_wrist: snapshot.homeWrist,
+                        gripper_open: snapshot.gripperOpen,
+                        gripper_close: snapshot.gripperClose
+                    });
+                });
+            }
+
+            function buildDebugLogText() {
+                const lines = [];
+                lines.push('===== 机械臂调试日志 =====');
+                lines.push(`导出时间: ${new Date().toLocaleString()}`);
+                lines.push('');
+                lines.push('--- 已测参数(顶部汇总) ---');
+                const latest = debugLog.snapshots.length ? debugLog.snapshots[debugLog.snapshots.length - 1] : null;
+                if (latest) {
+                    lines.push(`SERVOMIN: ${latest.servoMin}`);
+                    lines.push(`SERVOMAX: ${latest.servoMax}`);
+                    lines.push(`初始位置: J1=${latest.homeJ1}, J2=${latest.homeJ2}, J3=${latest.homeJ3}, Wrist=${latest.homeWrist}`);
+                    lines.push(`夹爪开合角: open=${latest.gripperOpen}, close=${latest.gripperClose}`);
+                    lines.push(`参数测量时间: ${latest.time}`);
+                } else {
+                    lines.push('尚未记录参数快照');
+                }
+                lines.push('');
+                lines.push('--- 参数快照历史 ---');
+                if (!debugLog.snapshots.length) {
+                    lines.push('无');
+                } else {
+                    debugLog.snapshots.forEach((s, i) => {
+                        lines.push(`[${i + 1}] ${s.time} | min=${s.servoMin} max=${s.servoMax} | home=[${s.homeJ1},${s.homeJ2},${s.homeJ3}] wrist=${s.homeWrist} | gripper(open=${s.gripperOpen},close=${s.gripperClose})`);
+                    });
+                }
+                lines.push('');
+                lines.push('--- 调试动作记录 ---');
+                if (!debugLog.actions.length) {
+                    lines.push('无');
+                } else {
+                    debugLog.actions.forEach((a, i) => lines.push(`${i + 1}. ${a}`));
+                }
+                lines.push('');
+                lines.push('--- 超声距离采样(最近500条) ---');
+                if (!debugLog.sensorReadings.length) {
+                    lines.push('无');
+                } else {
+                    lines.push(`样本总数: ${sensorStats.sampleCount}`);
+                    lines.push(`最小值(cm): ${sensorStats.min === null ? '--' : sensorStats.min.toFixed(2)}`);
+                    lines.push(`最大值(cm): ${sensorStats.max === null ? '--' : sensorStats.max.toFixed(2)}`);
+                    debugLog.sensorReadings.forEach((s, i) => {
+                        const cmText = s.cm === null ? 'NaN' : Number(s.cm).toFixed(2);
+                        lines.push(`${i + 1}. [${s.time}] cm=${cmText} raw=${s.raw || ''}`);
+                    });
+                }
+                return lines.join('\n');
+            }
+
+            if (exportDebugLogBtn) {
+                exportDebugLogBtn.addEventListener('click', () => {
+                    const text = buildDebugLogText();
+                    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `robot_debug_log_${Date.now()}.txt`;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    URL.revokeObjectURL(url);
+                    addLogEntry('调试日志已导出');
+                });
+            }
+
+            if (clearDebugLogBtn) {
+                clearDebugLogBtn.addEventListener('click', () => {
+                    debugLog.snapshots.length = 0;
+                    debugLog.actions.length = 0;
+                    debugLog.sensorReadings.length = 0;
+                    sensorStats.min = null;
+                    sensorStats.max = null;
+                    sensorStats.sampleCount = 0;
+                    sensorStats.lastReportAt = '--';
+                    if (sensorCurrentEl) sensorCurrentEl.textContent = '--';
+                    if (sensorMinEl) sensorMinEl.textContent = '--';
+                    if (sensorMaxEl) sensorMaxEl.textContent = '--';
+                    if (sensorSamplesEl) sensorSamplesEl.textContent = '0';
+                    if (sensorLastTimeEl) sensorLastTimeEl.textContent = '--';
+                    addLogEntry('调试日志缓存已清空');
+                    socket.emit('clear_debug_log');
+                });
+            }
+        }
+        
+        // 确保DOM加载完成
+        console.log('[系统] document.readyState:', document.readyState);
+        if (document.readyState === 'loading') {
+            console.log('[系统] DOM仍在加载中，等待DOMContentLoaded事件...');
+            document.addEventListener('DOMContentLoaded', function() {
+                console.log('[系统] DOMContentLoaded事件触发');
+                initializeApp();
+            });
+        } else {
+            console.log('[系统] DOM已加载，直接初始化应用');
+            initializeApp();
+        }
+    </script>
+</body>
+</html>
